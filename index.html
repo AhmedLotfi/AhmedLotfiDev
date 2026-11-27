@@ -313,7 +313,8 @@ html:not(.js) .btn{background:rgba(13,29,31,.9)}
   The résumé below is the single source of truth.
   The 3D board reads it at runtime: every element with data-stop becomes a stop on Lumo's tour.
   data-nav = label in the tour bar, data-say = Lumo's line, data-mood = his reaction,
-  data-prop = accessory (idea, sign, cap), data-short = link button label, data-board = link text drawn on the board.
+  data-prop = accessory (idea, sign, cap), data-short = link button label, data-board = link text drawn on the board,
+  data-note = footnote on a project card that has no link (default "internal system").
 -->
 <main id="resume" class="resume" tabindex="-1">
 <div class="r-wrap">
@@ -427,11 +428,10 @@ html:not(.js) .btn{background:rgba(13,29,31,.9)}
         <ul class="r-tags"><li>FastEndpoints</li><li>.NET APIs</li><li>ESB</li><li>Angular</li><li>DB redesign</li></ul>
         <p class="r-link"><a href="https://vipselect.enoc.com" data-board="vipselect.enoc.com" data-short="ViP live site">Visit the live site</a></p>
       </article>
-      <article class="r-project" data-color="yellow">
+      <article class="r-project" data-color="yellow" data-note="mobile app">
         <h4>ENOC Pay</h4>
         <p>Consumer fueling and payments app: enhanced REST endpoints and a UX redesign, with API latency down about 30%.</p>
         <ul class="r-tags"><li>REST</li><li>Mobile APIs</li><li>UX</li></ul>
-        <p class="r-link"><a href="https://play.google.com/store/apps/details?id=com.enoc.pay" data-board="Google Play" data-short="ENOC Pay on Google Play">Get it on Google Play</a></p>
       </article>
     </div>
     <div class="r-projects" id="products" data-stop="proj-more" data-kind="notes" data-nav="Products &amp; client work" data-mood="happy" data-prop="idea" data-accent="green" data-say="Products and client builds. AnimeCV is my favourite.">
@@ -510,11 +510,11 @@ html:not(.js) .btn{background:rgba(13,29,31,.9)}
     <h2>Open a channel</h2>
     <p>Pick whichever channel suits you. Ahmed is in Dubai, on GST (UTC+4).</p>
     <ul class="r-routes">
-      <li data-method="POST" data-route="/email"><span>Email</span> <a href="mailto:ahmedlotfiali@gmail.com" data-short="Email">ahmedlotfiali@gmail.com</a></li>
-      <li data-method="POST" data-route="/call"><span>Phone</span> <a href="tel:+971559290841" data-short="Call">+971 55 929 0841</a></li>
-      <li data-method="GET" data-route="/linkedin"><span>LinkedIn</span> <a href="https://www.linkedin.com/in/ahmed-lotfi-ba2206111" data-board="in/ahmed-lotfi-ba2206111" data-short="LinkedIn">linkedin.com/in/ahmed-lotfi-ba2206111</a></li>
-      <li data-method="GET" data-route="/github"><span>GitHub</span> <a href="https://github.com/AhmedLotfi" data-board="github.com/AhmedLotfi" data-short="GitHub">github.com/AhmedLotfi</a></li>
-      <li data-method="GET" data-route="/resume.pdf"><span>Résumé</span> <a href="Ahmed-lotfy-resume.pdf" data-board="Ahmed-lotfy-resume.pdf">Ahmed-lotfy-resume.pdf</a></li>
+      <li><span>Email</span> <a href="mailto:ahmedlotfiali@gmail.com" data-short="Email">ahmedlotfiali@gmail.com</a></li>
+      <li><span>Phone</span> <a href="tel:+971559290841" data-short="Call">+971 55 929 0841</a></li>
+      <li><span>LinkedIn</span> <a href="https://www.linkedin.com/in/ahmed-lotfi-ba2206111" data-board="in/ahmed-lotfi-ba2206111" data-short="LinkedIn">linkedin.com/in/ahmed-lotfi-ba2206111</a></li>
+      <li><span>GitHub</span> <a href="https://github.com/AhmedLotfi" data-board="github.com/AhmedLotfi" data-short="GitHub">github.com/AhmedLotfi</a></li>
+      <li><span>Résumé</span> <a href="Ahmed-lotfy-resume.pdf" data-board="Ahmed-lotfy-resume.pdf">Ahmed-lotfy-resume.pdf</a></li>
     </ul>
   </section>
 
@@ -928,7 +928,7 @@ function drawSticky(p, it, x, y, w, h, S) {
   p.para(it.tags.join(', '), { x: x + S.IP, size: S.gS, weight: 500, color: INK.soft, lh: 1.3, maxW: iw });
   const by = y + h - S.IP - S.kS * 1.1;
   if (it.link) p.linkText(it.link.dataset.board || it.link.hostname, it.link.href, x + S.IP, by, S.kS, { ext: true, weight: 700, label: it.link.dataset.short || it.title });
-  else p.text('internal system', x + S.IP, by, S.kS, { color: INK.soft, italic: true });
+  else p.text(it.note || 'internal system', x + S.IP, by, S.kS, { color: INK.soft, italic: true });
   p.dot(x + w - S.IP - .02, y + S.IP + .05, .032, it.link ? INK.green : 'rgba(30,35,41,.32)');
   if (p.draw) c.restore();
   p.magnet(cx + p.j(.2), y + .015, [INK.red, INK.blue, '#2a2f35'][Math.floor(p.rnd() * 3)]);
@@ -950,7 +950,7 @@ function drawNotesPanel(p, spec) {
     }
     p.y += ls * 1.7 + .04;
   }
-  const items = $$('.r-project', el).map(a => ({ title: txt($('h4', a)), desc: txt($(':scope > p:not(.r-link)', a)), tags: $$('.r-tags li', a).map(txt), link: $('.r-link a', a), color: a.dataset.color || 'yellow' }));
+  const items = $$('.r-project', el).map(a => ({ title: txt($('h4', a)), desc: txt($(':scope > p:not(.r-link)', a)), tags: $$('.r-tags li', a).map(txt), link: $('.r-link a', a), note: a.dataset.note, color: a.dataset.color || 'yellow' }));
   const aw = p.inner, cols = aw >= 6.3 ? 3 : aw >= 3.05 ? 2 : 1, gap = cols > 1 ? .22 : .18;
   const nw = (aw - gap * (cols - 1)) / cols;
   const S = { IP: .14, tS: .156, dS: .115, gS: .099, kS: .107 };
@@ -1078,16 +1078,16 @@ function drawRoutesPanel(p, spec) {
   drawTitle(p, spec);
   const el = spec.el, intro = $(':scope > p', el);
   if (intro) { p.para(txt(intro), { size: SZ.body, lh: 1.4 }); p.y += .16; }
-  const mS = .1, pS = .13, vS = .118;
-  for (const li of $$('.r-routes li', el)) {
-    const a = $('a', li), method = li.dataset.method || 'GET', path = li.dataset.route || '/' + txt($('span', li)).toLowerCase();
-    const label = a.dataset.board || txt(a), top = p.y;
-    const mw = p.tw(method, mS, 800);
-    p.text(method, p.pad, p.y + (pS - mS) * .78, mS, { weight: 800, color: INK.green });
-    const px = p.pad + mw + .1, pw = p.tw(path, pS, 700);
-    p.text(path, px, p.y, pS, { weight: 700 });
-    const ax = px + pw + .13, lw = p.tw(label, vS, 600);
-    if (ax + .34 + lw <= p.w - p.pad) {
+  const pS = .13, vS = .118;
+  const rows = $$('.r-routes li', el).map(li => { const a = $('a', li); return { name: txt($('span', li)), a, label: a.dataset.board || txt(a) }; });
+  // channel names share a column so the arrows line up, and every row uses the same layout:
+  // all links beside their names if they all fit, otherwise all of them on the line below
+  const nameW = Math.max(...rows.map(r => p.tw(r.name, pS, 700))), ax = p.pad + nameW + .16;
+  const inline = rows.every(r => ax + .34 + p.tw(r.label, vS, 600) <= p.w - p.pad);
+  for (const { name, a, label } of rows) {
+    const top = p.y;
+    p.text(name, p.pad, p.y, pS, { weight: 700 });
+    if (inline) {
       p.arrow(ax, p.y + pS * .62, ax + .24, p.y + pS * .62, INK.soft, .013, .06);
       p.linkText(label, a.href, ax + .33, p.y + (pS - vS) * .55, vS, { label: a.dataset.short || label });
       p.y += pS * 1.62;
@@ -1101,10 +1101,6 @@ function drawRoutesPanel(p, spec) {
     p.poi(p.pad + 1.05, (top + p.y) / 2 - .05);
   }
   p.y += .1;
-  const okW = p.tw('200 OK', .15, 800);
-  p.text('200 OK', p.w - p.pad - okW - .26, p.y, .15, { weight: 800, color: INK.green, rot: -.05 });
-  p.check(p.w - p.pad - .2, p.y - .01, .16, INK.green);
-  p.y += .15 * 1.7;
 }
 
 const DRAWERS = { hero: drawHero, matrix: drawMatrix, job: drawJobPanel, jobs: drawJobsPanel, notes: drawNotesPanel, cards: drawCardsPanel, review: drawReviewPanel, certs: drawCertsPanel, routes: drawRoutesPanel };

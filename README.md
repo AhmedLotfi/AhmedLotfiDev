@@ -47,7 +47,7 @@ wrangler.jsonc            Cloudflare Workers config
 Edit the résumé inside `<main id="resume">` in `index.html`. Elements with `data-stop` become stops on the tour:
 `data-nav` is the label in the tour bar, `data-say` is Lumo's line, `data-mood` is his reaction and `data-prop`
 an accessory (`idea`, `sign` or `cap`). On links, `data-short` is the button label and `data-board` the text
-drawn on the board.
+drawn on the board. A project card without a link shows its `data-note` (default "internal system").
 
 ## Running locally
 
