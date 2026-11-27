@@ -1,254 +1,375 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Case Study: On-Prem LLM Platform on NVIDIA DGX | Ahmed Lotfy Mahfouz</title>
 <meta name="description" content="How we run AI code review, security review, grounded RAG chat, and code generation on self-hosted LLMs, with sensitive data never leaving the organization.">
+<meta name="author" content="Ahmed Lotfy Mahfouz">
 <link rel="canonical" href="https://ahmedlotfi.dev/dgx-llm.html">
+<meta name="theme-color" content="#1a3034">
 <meta property="og:type" content="article">
+<meta property="og:url" content="https://ahmedlotfi.dev/dgx-llm.html">
 <meta property="og:title" content="Case Study: Production AI On-Premises with Code Review, Security Review, RAG, and Code Generation">
 <meta property="og:description" content="Four AI workloads in production on self-hosted LLMs (Ollama × NVIDIA DGX) behind one .NET abstraction. Architecture, decisions, trade-offs.">
-<meta property="og:url" content="https://ahmedlotfi.dev/dgx-llm.html">
-<link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="%230b141a"/><line x1="16" y1="3" x2="16" y2="29" stroke="%231d3140" stroke-width="2"/><circle cx="16" cy="16" r="6.5" fill="%230b141a" stroke="%2343d17c" stroke-width="2"/><circle cx="16" cy="16" r="2.2" fill="%2343d17c"/></svg>'>
-<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/ibm-plex-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/ibm-plex-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:image" content="https://ahmedlotfi.dev/og-dgx.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The case study written on a whiteboard: Production AI, on-premises, with the facts and the start of the architecture diagram">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ahmedlotfi.dev/og-dgx.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4v8' stroke='%23eee7d8' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='5' r='4' fill='%2379ffd0'/%3E%3Crect x='5' y='13' width='54' height='42' rx='13' fill='%23eee7d8'/%3E%3Crect x='11' y='19' width='42' height='30' rx='8' fill='%2306161c'/%3E%3Crect x='20' y='26' width='8' height='14' rx='4' fill='%2379ffd0'/%3E%3Crect x='36' y='26' width='8' height='14' rx='4' fill='%2379ffd0'/%3E%3Crect x='1' y='27' width='5' height='14' rx='2.5' fill='%23ff6a1f'/%3E%3Crect x='58' y='27' width='5' height='14' rx='2.5' fill='%23ff6a1f'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/shantell-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:'Archivo Var';src:url('fonts/archivo-latin-wdth-normal.woff2') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-display:swap}
-@font-face{font-family:'Plex Sans Var';src:url('fonts/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');font-weight:100 700;font-display:swap}
-@font-face{font-family:'Plex Mono';src:url('fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Plex Mono';src:url('fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');font-weight:500;font-display:swap}
-@font-face{font-family:'Plex Mono';src:url('fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:"Shantell Sans";src:url("fonts/shantell-sans-latin-wght-normal.woff2") format("woff2");font-weight:300 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+/* the same tokens as the board on the home page */
 :root{
-  --ink:#eef2f4;--panel:#ffffff;--panel-2:#f5f8f9;--line:#d7e1e6;--text:#152530;--muted:#5a7180;--faint:#8ba1ad;
-  --ok:#0c9a55;--warn:#a3780f;--err:#c94a35;--info:#0b7ea5;
-  --disp:'Archivo Var',sans-serif;--body:'Plex Sans Var',sans-serif;--mono:'Plex Mono',monospace;color-scheme:light}
-[data-theme="dark"]{--ink:#0b141a;--panel:#101c24;--panel-2:#0e1820;--line:#1d3140;--text:#d7e3ea;--muted:#7d93a1;--faint:#57707e;
-  --ok:#43d17c;--warn:#e8b23d;--err:#e8604c;--info:#4cc3e8;color-scheme:dark}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:16.5px;line-height:1.7;transition:background-color .25s,color .25s}
-a{color:var(--info);text-decoration:none}a:hover{text-decoration:underline}
-:focus-visible{outline:2px solid var(--ok);outline-offset:3px}
-.top{position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:12px;
-  padding:12px clamp(20px,4vw,48px);border-bottom:1px solid var(--line);
-  background:color-mix(in srgb,var(--ink) 88%,transparent);backdrop-filter:blur(8px);font-family:var(--mono);font-size:12px}
-.top a.back{color:var(--muted);letter-spacing:.1em}
-.top a.back:hover{color:var(--ok);text-decoration:none}
-.top .crumb{color:var(--faint);letter-spacing:.12em}
-.top .crumb b{color:var(--ok);font-weight:500}
-.theme-toggle{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer}
-.theme-toggle:hover{border-color:var(--ok);color:var(--ok)}
-.wrap{max-width:860px;margin:0 auto;padding:0 clamp(20px,4vw,48px)}
-header.case{padding:clamp(48px,8vh,84px) 0 34px}
-.eyebrow{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;gap:12px;margin-bottom:18px}
-.eyebrow::before{content:'';width:22px;height:1px;background:var(--ok);flex:0 0 auto}
-h1{font-family:var(--disp);font-weight:900;font-stretch:118%;text-transform:uppercase;line-height:1.02;font-size:clamp(28px,5vw,52px);letter-spacing:-.01em}
-h1 em{font-style:normal;color:var(--ok)}
-.lede{margin-top:20px;font-size:18px;color:var(--muted);max-width:62ch}
-.lede b{color:var(--text)}
-.facts{display:flex;gap:28px;flex-wrap:wrap;margin-top:28px;padding:16px 20px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-family:var(--mono);font-size:12px}
-.facts div{display:grid;gap:2px}
-.facts .k{color:var(--faint);letter-spacing:.12em;text-transform:uppercase;font-size:10px}
-.facts .v{color:var(--text)}
-h2{font-family:var(--disp);font-weight:800;font-stretch:112%;text-transform:uppercase;font-size:clamp(20px,2.6vw,27px);margin:64px 0 20px;letter-spacing:.01em}
-p{margin-bottom:16px;color:var(--muted)}
-p b,li b{color:var(--text);font-weight:600}
-.pull{border-left:3px solid var(--ok);padding:4px 0 4px 20px;margin:26px 0;font-size:17.5px;color:var(--text)}
-figure{margin:30px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
-figure svg{display:block;width:100%;height:auto}
-figcaption{font-family:var(--mono);font-size:11px;color:var(--faint);padding:10px 16px;border-top:1px solid var(--line);letter-spacing:.08em}
-.wl-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:28px 0}
-.wl{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:22px}
-.wl .wl-id{font-family:var(--mono);font-size:10px;color:var(--warn);letter-spacing:.16em;text-transform:uppercase}
-.wl h3{font-family:var(--disp);font-weight:800;font-size:15.5px;text-transform:uppercase;margin:6px 0 10px}
-.wl p{font-size:14px;margin-bottom:10px}
-.wl .io{font-family:var(--mono);font-size:11px;color:var(--faint);display:grid;gap:3px}
-.wl .io span b{color:var(--info);font-weight:500}
-ul.plain{list-style:none;display:grid;gap:10px;margin:0 0 16px}
-ul.plain li{padding-left:20px;position:relative;color:var(--muted)}
-ul.plain li::before{content:'▸';position:absolute;left:0;color:var(--ok);font-size:13px}
-.tr-table{width:100%;border-collapse:collapse;font-size:14px;margin:20px 0 30px}
-.tr-table th{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
-.tr-table td{padding:10px 12px;border-bottom:1px dashed var(--line);color:var(--muted);vertical-align:top}
-.tr-table td:first-child{color:var(--text);font-weight:600;white-space:nowrap}
-.cta{margin:60px 0 70px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:28px;display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
-.cta p{margin:0;color:var(--muted)}
-.cta p b{color:var(--text)}
-.btn{font-family:var(--mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:12px 20px;border:1px solid var(--ok);border-radius:4px;color:#fff;background:var(--ok);font-weight:600;white-space:nowrap}
-[data-theme="dark"] .btn{color:var(--ink)}
-.btn:hover{filter:brightness(1.08);text-decoration:none}
-@media(max-width:720px){
-  .wl-grid{grid-template-columns:1fr}.facts{gap:16px}
-  figure{overflow-x:auto}figure svg{min-width:720px}figcaption::after{content:' Scroll sideways for the full diagram.'}
-  .tr-table thead{display:none}
-  .tr-table,.tr-table tbody,.tr-table tr,.tr-table td{display:block;width:100%}
-  .tr-table tr{padding:12px 0;border-bottom:1px dashed var(--line)}
-  .tr-table td,.tr-table td:first-child{padding:2px 0;border:0;white-space:normal}
-  .tr-table td[data-label]::before{content:attr(data-label);display:block;margin-top:8px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  --wall:#1a3034; --wall-deep:#0d191b; --board:#f3f6f5; --paper:#fbfcfb;
+  --ink:#1e2329; --ink-soft:#4d565e; --blue:#2350c4; --red:#cc3a2d; --green:#187a53;
+  --orange:#ff6a1f; --ivory:#eee7d8; --phosphor:#79ffd0;
+  --hud-bg:rgba(13,29,31,.74); --hud-hover:rgba(30,56,60,.92); --hud-line:rgba(238,243,242,.15);
+  --hud-text:#eef3f2; --hud-dim:rgba(238,243,242,.7);
+  --ui:"Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --hand:"Shantell Sans", "Segoe Print", "Chalkboard SE", system-ui, sans-serif;
 }
-@media print{.top,.cta{display:none}body{background:#fff}:root{--ink:#fff;--panel:#fff;--text:#111;--muted:#444;--line:#ccc}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--wall-deep);color:var(--hud-text);font:17px/1.65 var(--ui);-webkit-font-smoothing:antialiased}
+/* the wall, with a soft follow-spot from above */
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(70% 55% at 50% -8%,rgba(255,240,214,.1),transparent 65%),radial-gradient(125% 100% at 50% 35%,var(--wall) 0%,var(--wall-deep) 100%)}
+a{color:var(--blue);text-decoration-thickness:1.5px;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.skip{position:fixed;left:12px;top:-80px;z-index:30;padding:10px 14px;border-radius:10px;background:var(--paper);color:var(--ink);font:700 15px var(--ui);text-decoration:none}
+.skip:focus{top:12px}
+
+/* ---------- HUD (as on the board) ---------- */
+.hud{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:64rem;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 12px max(14px,env(safe-area-inset-left))}
+.glass{background:var(--hud-bg);border:1px solid var(--hud-line);-webkit-backdrop-filter:blur(12px) saturate(1.15);backdrop-filter:blur(12px) saturate(1.15)}
+.id{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:14px;color:inherit;text-decoration:none}
+.id:hover,.btn:hover{background:var(--hud-hover)}
+.id-mark{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--ivory);color:var(--wall);font:800 13px/1 var(--hand)}
+.id-text{display:flex;flex-direction:column;gap:2px}
+.id-name{font:700 15px/1.1 var(--hand)}
+.id-role{font-size:12.5px;line-height:1.2;color:var(--hud-dim)}
+.actions{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;min-width:42px;padding:0 14px;border-radius:12px;color:var(--hud-text);font:700 14px/1 var(--ui);text-decoration:none;white-space:nowrap}
+.btn svg{width:19px;height:19px;flex:none}
+@media (max-width:760px){.btn .lbl{display:none}.btn{padding:0;width:42px}.id-role{display:none}.id{padding-right:12px}}
+@media (max-width:430px){.id-text{display:none}.id{padding:6px}}
+
+/* ---------- the whiteboard on the wall ---------- */
+.wall{max-width:62rem;margin:0 auto;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+.frame{position:relative;margin-top:8px;padding:9px;border-radius:14px;background:linear-gradient(180deg,#e1e6e8 0%,#bcc4c8 38%,#9aa3a8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 30px 70px rgba(0,0,0,.5),0 6px 18px rgba(0,0,0,.3)}
+.frame::before,.frame::after{content:"";position:absolute;top:-5px;width:20px;height:20px;border-radius:6px;background:#2a3035;box-shadow:0 2px 4px rgba(0,0,0,.45)}
+.frame::before{left:-5px}.frame::after{right:-5px}
+.board{display:block;padding:clamp(26px,5vw,60px) clamp(18px,5.5vw,72px) clamp(34px,5.5vw,60px);border-radius:6px;color:var(--ink);background:radial-gradient(55% 35% at 18% 8%,rgba(118,132,138,.07),transparent 70%),radial-gradient(45% 30% at 88% 52%,rgba(118,132,138,.06),transparent 70%),radial-gradient(40% 25% at 28% 90%,rgba(35,80,196,.035),transparent 70%),var(--board);box-shadow:inset 0 2px 7px rgba(0,0,0,.12)}
+.board:focus{outline:none}
+/* marker tray under the board */
+.tray{display:flex;align-items:flex-end;gap:12px;width:min(460px,62%);height:20px;margin-left:9%;padding:0 18px 5px;border-radius:0 0 10px 10px;background:linear-gradient(#d4dadd,#a0a9ad);box-shadow:0 10px 18px rgba(0,0,0,.4)}
+.tray i{width:58px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--c) 0 9%,#f3f3ef 9% 74%,var(--c) 74%);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.tray b{margin-left:auto;width:66px;height:13px;border-radius:4px 4px 2px 2px;background:linear-gradient(#3b4248 0 62%,#55595d 62%);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+@media (max-width:640px){.tray{display:none}.wall{padding:0 8px}.frame{padding:6px;border-radius:12px}}
+
+/* text runs in a readable column; diagrams and notes use the whole board */
+.flow{display:grid;grid-template-columns:minmax(0,1fr) min(44rem,100%) minmax(0,1fr)}
+.flow>*{grid-column:2;min-width:0}
+.flow>.wide{grid-column:1/-1}
+.board p{margin:0 0 1rem}
+.board b{font-weight:700}
+.eyebrow{margin:0 0 .5rem!important;font:700 1.05rem/1.2 var(--hand);color:var(--green)}
+h1{margin:0 0 1.1rem;font:800 clamp(2.4rem,6.6vw,3.9rem)/1.04 var(--hand);letter-spacing:-.01em}
+h1 mark{white-space:nowrap;color:inherit;padding:0 .08em;background:linear-gradient(transparent 58%,rgba(255,228,122,.95) 58%,rgba(255,214,90,.95) 93%,transparent 93%)}
+.lede{font-size:1.15rem;line-height:1.6;color:var(--ink-soft)}
+.lede b{color:var(--ink)}
+.facts{list-style:none;display:flex;flex-wrap:wrap;gap:10px;margin:1.4rem 0 .4rem;padding:0}
+.facts li{padding:7px 14px;border:2px solid var(--red);border-radius:14px;font-size:.95rem;line-height:1.35}
+.facts strong{margin-right:.35em;font:800 1.05rem var(--hand);color:var(--red)}
+.facts li:nth-child(2){border-color:var(--green)}.facts li:nth-child(2) strong{color:var(--green)}
+.facts li:nth-child(3){border-color:var(--blue)}.facts li:nth-child(3) strong{color:var(--blue)}
+.facts li:nth-child(4){border-color:var(--ink)}.facts li:nth-child(4) strong{color:var(--ink)}
+h2{justify-self:start;margin:3.2rem 0 1rem;padding-bottom:.45rem;font:800 1.75rem/1.15 var(--hand);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C 50 1, 120 10, 198 4' fill='none' stroke='%23cc3a2d' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") left bottom/100% 10px no-repeat}
+.nw{white-space:nowrap}
+code{padding:.06em .35em;border-radius:6px;background:rgba(35,80,196,.09);color:#1b3f9e;font:600 .86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ---------- architecture, drawn in marker ---------- */
+.arch{margin:1.4rem 0 1.2rem}
+.arch .scroll{overflow-x:auto}
+.arch svg{display:block;width:100%;height:auto}
+.arch figcaption{margin-top:.5rem;font:italic 400 .95rem/1.45 var(--ui);color:var(--ink-soft);text-align:center}
+.arch .box{fill:var(--paper);stroke-width:2;stroke-linejoin:round}
+.arch .blue{stroke:var(--blue)}.arch .green{stroke:var(--green)}.arch .ink{stroke:var(--ink)}
+.arch .gate{fill:#fff3c4}
+.arch .fence{fill:rgba(24,122,83,.05);stroke:var(--green);stroke-width:2;stroke-dasharray:8 6;stroke-linecap:round}
+.arch .ln{fill:none;stroke:#5b6168;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;marker-end:url(#ah-ink)}
+.arch .ln.ok{stroke:var(--green);stroke-width:2.2;marker-end:url(#ah-green)}
+.arch .ln.info{stroke:var(--blue);stroke-width:2;stroke-dasharray:6 5;marker-end:url(#ah-blue)}
+.arch .tt{font:700 14px var(--hand);fill:var(--ink)}
+.arch .tt.long{font-size:13px}
+.arch .ts{font:400 11.5px var(--ui);fill:var(--ink-soft)}
+.arch .tm{font:700 12px var(--hand);fill:var(--red)}
+.arch .g{fill:var(--green)}.arch .b{fill:var(--blue)}
+@media (max-width:720px){.arch svg{min-width:680px}.arch figcaption::after{content:" Scroll sideways for the full diagram."}}
+
+/* ---------- sticky notes ---------- */
+[data-color="yellow"]{--note:#ffe47a}[data-color="blue"]{--note:#acd9ff}[data-color="green"]{--note:#c5ec9f}[data-color="pink"]{--note:#ffbccf}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 28px;margin:1.9rem 0 1rem}
+.note,.pull{position:relative;color:#20262c;background:linear-gradient(rgba(0,0,0,.055),transparent 16%,rgba(255,255,255,.12)),var(--note,#ffe47a);box-shadow:0 14px 22px -8px rgba(12,22,24,.34),0 2px 5px rgba(12,22,24,.14);transform:rotate(var(--tilt,0deg))}
+.note::before,.pull::before{content:"";position:absolute;top:-10px;left:var(--pin,50%);width:20px;height:20px;margin-left:-10px;border-radius:50%;background:radial-gradient(circle at 36% 32%,rgba(255,255,255,.7),rgba(255,255,255,.08) 45%,rgba(0,0,0,.2) 100%),var(--magnet,var(--red));box-shadow:0 3px 5px rgba(10,20,22,.35)}
+.note{margin:0;padding:24px 22px 20px}
+.note:nth-child(1){--tilt:-1.1deg;--pin:46%}
+.note:nth-child(2){--tilt:.9deg;--pin:57%;--magnet:var(--blue)}
+.note:nth-child(3){--tilt:.6deg;--pin:41%;--magnet:#2a2f35}
+.note:nth-child(4){--tilt:-.8deg;--pin:55%}
+.kind{margin:0 0 .3rem!important;font:700 .76rem/1.2 var(--ui);letter-spacing:.07em;text-transform:uppercase;color:#4a4f55}
+.note h3{margin:0 0 .5rem;font:800 1.3rem/1.15 var(--hand)}
+.note p{font-size:.97rem;line-height:1.55}
+.io{display:grid;gap:4px;margin:0;font-size:.9rem;line-height:1.45}
+.io div{display:flex;gap:.5rem}
+.io dt{flex:none;width:2.2rem;font:700 .92rem/1.45 var(--hand);color:var(--blue)}
+.io dd{margin:0}
+@media (max-width:640px){.notes{grid-template-columns:1fr;gap:30px}}
+
+/* ---------- decisions ---------- */
+.decisions{width:100%;margin:1.1rem 0 .4rem;border-collapse:collapse;font-size:.97rem;line-height:1.5}
+.decisions th{padding:.5rem .8rem;text-align:left;font:700 1.05rem/1.3 var(--hand);border-bottom:2.5px solid var(--ink)}
+.decisions td{padding:.75rem .8rem;vertical-align:top;border-bottom:1.5px dashed rgba(30,35,41,.25)}
+.decisions td:first-child{font:700 1.02rem/1.4 var(--hand);color:var(--blue)}
+.decisions tr:last-child td{border-bottom:0}
+@media (max-width:720px){
+  .decisions thead{display:none}
+  .decisions,.decisions tbody,.decisions tr,.decisions td{display:block;width:100%}
+  .decisions tr{padding:.9rem 0;border-bottom:1.5px dashed rgba(30,35,41,.25)}
+  .decisions tr:last-child{border-bottom:0}
+  .decisions td{padding:0;border:0}
+  .decisions td[data-label]::before{content:attr(data-label);display:block;margin-top:.55rem;font:700 .95rem var(--hand);color:var(--ink-soft)}
+}
+
+/* ---------- outcome ---------- */
+.changed{list-style:none;display:grid;gap:.8rem;margin:.3rem 0 1rem;padding:0}
+.changed li{position:relative;padding-left:1.75rem}
+.changed li::before{content:"\2713";position:absolute;left:.1rem;top:-.1em;font:700 1.2rem var(--hand);color:var(--green)}
+.pull{margin:2.4rem .4rem .6rem;padding:24px 26px 22px;font:600 1.16rem/1.5 var(--hand);--tilt:-.6deg;--pin:50%;--magnet:var(--blue)}
+
+/* ---------- call to action ---------- */
+.cta{display:flex;flex-wrap:wrap;align-items:center;gap:18px 22px;margin:3.6rem 0 .4rem;padding:22px 24px;border:2.5px solid var(--blue);border-radius:16px;box-shadow:4px 4px 0 -1px rgba(35,80,196,.16)}
+.cta p{flex:1 1 16rem;margin:0}
+.cta-actions{display:flex;flex-wrap:wrap;gap:10px}
+.lumo{flex:none;display:flex;align-items:center;justify-content:center;gap:11px;width:58px;height:42px;border:5px solid var(--ivory);border-radius:13px;background:#06161c;box-shadow:0 4px 10px rgba(0,0,0,.22)}
+.lumo i{width:8px;height:15px;border-radius:4px;background:var(--phosphor);box-shadow:0 0 8px var(--phosphor)}
+@media (prefers-reduced-motion:no-preference){.lumo i{animation:blink 3.4s infinite}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.15)}}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:2px solid var(--ink);border-radius:12px;font:700 15px/1 var(--ui);text-decoration:none;white-space:nowrap}
+.pill.solid{background:var(--ink);color:#fff}
+.pill.solid:hover{background:#323a42;border-color:#323a42}
+.pill.line{color:var(--ink)}
+.pill.line:hover{background:rgba(30,35,41,.07)}
+
+/* ---------- footer on the wall ---------- */
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;max-width:62rem;margin:0 auto;padding:34px max(16px,env(safe-area-inset-right)) max(30px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));color:var(--hud-dim);font-size:.92rem}
+.foot p{margin:0}
+.foot nav{display:flex;flex-wrap:wrap;gap:6px 20px}
+.foot a{color:var(--hud-text)}
+
+@media print{
+  @page{margin:15mm 16mm}
+  html{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{background:#fff;color:var(--ink);font-size:11pt}
+  body::before,.hud,.tray,.cta,.foot,.skip{display:none!important}
+  .wall{max-width:none;padding:0}
+  .frame{margin:0;padding:0;background:none;box-shadow:none}
+  .frame::before,.frame::after{display:none}
+  .board{padding:0;background:#fff;box-shadow:none}
+  .flow{display:block}
+  h2{display:inline-block;break-after:avoid}
+  .arch,.note,.pull,.decisions tr{break-inside:avoid}
+  .arch svg{min-width:0}
+  .note,.pull{box-shadow:none;transform:none;border:1px solid rgba(0,0,0,.12)}
+  .note::before,.pull::before{display:none}
+}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Skip to the case study</a>
 
-<nav class="top">
-  <a class="back" href="index.html">← Back to portfolio</a>
-  <span class="crumb">Case study</span>
-  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme">◐</button>
-</nav>
-
-<div class="wrap">
-<header class="case">
-  <p class="eyebrow">Case study</p>
-  <h1>Production AI, <em>On-Premises</em></h1>
-  <p class="lede">How my team runs <b>four AI workloads in production</b> (code review, security code review, grounded RAG chat, and code generation) on <b>self-hosted LLMs</b> served by Ollama on NVIDIA DGX, behind one .NET abstraction, with sensitive data never leaving the organization.</p>
-  <div class="facts">
-    <div><span class="k">Role</span><span class="v">Technical Team Lead, owner</span></div>
-    <div><span class="k">Team</span><span class="v">5 engineers</span></div>
-    <div><span class="k">Stack</span><span class="v">.NET, MEAI, Ollama, DGX</span></div>
-    <div><span class="k">Outcome</span><span class="v" style="color:var(--ok)">In production, used daily</span></div>
-  </div>
+<header class="hud">
+  <a class="id glass" href="index.html" aria-label="Ahmed Lotfy Mahfouz, back to the board">
+    <span class="id-mark" aria-hidden="true">ALM</span>
+    <span class="id-text"><span class="id-name">Ahmed Lotfy Mahfouz</span><span class="id-role">Technical Team Lead, Dubai</span></span>
+  </a>
+  <nav class="actions" aria-label="Site">
+    <a class="btn glass" href="index.html" aria-label="Back to the board">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg><span class="lbl">Back to the board</span>
+    </a>
+    <a class="btn glass" href="Ahmed-lotfy-resume.pdf" target="_blank" rel="noopener" aria-label="Résumé PDF (opens in a new tab)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span class="lbl">Résumé PDF</span>
+    </a>
+  </nav>
 </header>
 
-<h2>The Problem</h2>
-<p>Hosted LLM APIs are the fastest way to ship AI features, and a non-starter for a large part of enterprise work. Our source code, internal policies, incident history, and operational documents are exactly the inputs that make AI useful for engineering teams, and exactly the data that <b>cannot cross the organization's boundary</b>.</p>
-<p>The naive answers both fail. "Just use the API" fails compliance. "Ban AI" fails the team: engineers were already losing hours to manual code review passes, repetitive security checklists, and hunting through documentation. The real requirement was: <b>bring the model to the data, not the data to the model.</b></p>
+<div class="wall">
+<div class="frame">
+<main class="board" id="main" tabindex="-1">
 
-<h2>The Architecture</h2>
-<p>Every consumer (CI pipelines, the chat UI, IDE tooling) talks to one .NET gateway built on <b>Microsoft.Extensions.AI's <code>IChatClient</code></b> abstraction. The gateway routes each request by data sensitivity: workloads touching internal code or documents go to <b>open models served by Ollama on NVIDIA DGX hardware</b>, fully on-premises; general-purpose requests can route to hosted models. Sensitivity is a per-request decision, not a per-project rewrite.</p>
+<header class="flow">
+  <p class="eyebrow">Case study</p>
+  <h1>Production AI, <mark>on-premises</mark></h1>
+  <p class="lede">How my team runs <b>four AI workloads in production</b> (code review, security code review, grounded RAG chat, and code generation) on <b>self-hosted LLMs</b> served by Ollama on NVIDIA DGX, behind one .NET abstraction, with sensitive data never leaving the organization.</p>
+  <ul class="facts">
+    <li><strong>Role</strong> Technical Team Lead, owner</li>
+    <li><strong>Team</strong> 5 engineers</li>
+    <li><strong>Stack</strong> .NET, MEAI, Ollama, DGX</li>
+    <li><strong>Outcome</strong> In production, used daily</li>
+  </ul>
+</header>
 
-<figure>
-<svg viewBox="0 0 860 430" xmlns="http://www.w3.org/2000/svg" font-family="'Plex Mono',monospace" role="img" aria-label="Architecture: consumers connect to a .NET AI gateway which routes by sensitivity to on-prem DGX models or hosted APIs; a RAG ingestion pipeline feeds a vector store used for grounding">
-  <style>
-    .bx{fill:var(--panel-2);stroke:var(--line);rx:8}
-    .bx2{fill:var(--panel);stroke:var(--line);rx:8}
-    .tt{fill:var(--text);font-size:12.5px;font-weight:600}
-    .ts{fill:var(--muted);font-size:10.5px}
-    .tm{fill:var(--faint);font-size:9.5px;letter-spacing:.1em}
-    .ln{stroke:var(--faint);stroke-width:1.3;fill:none;marker-end:url(#arr)}
-    .lnok{stroke:var(--ok);stroke-width:1.6;fill:none;marker-end:url(#arrok)}
-    .lninfo{stroke:var(--info);stroke-width:1.3;fill:none;marker-end:url(#arrinfo);stroke-dasharray:5 4}
-  </style>
-  <defs>
-    <marker id="arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--faint)"/></marker>
-    <marker id="arrok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--ok)"/></marker>
-    <marker id="arrinfo" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--info)"/></marker>
-  </defs>
+<section class="flow" aria-labelledby="problem">
+  <h2 id="problem">The problem</h2>
+  <p>Hosted LLM APIs are the fastest way to ship AI features, and a non-starter for a large part of enterprise work. Our source code, internal policies, incident history, and operational documents are exactly the inputs that make AI useful for engineering teams, and exactly the data that <b>cannot cross the organization's boundary</b>.</p>
+  <p>The naive answers both fail. "Just use the API" fails compliance. "Ban AI" fails the team: engineers were already losing hours to manual code review passes, repetitive security checklists, and hunting through documentation. The real requirement was: <b>bring the model to the data, not the data to the model.</b></p>
+</section>
 
-  <!-- consumers -->
-  <rect class="bx2" x="20" y="30" width="170" height="52"/><text class="tt" x="36" y="52">CI/CD pipelines</text><text class="ts" x="36" y="68">code + security review</text>
-  <rect class="bx2" x="20" y="100" width="170" height="52"/><text class="tt" x="36" y="122">Chat UI</text><text class="ts" x="36" y="138">grounded RAG assistant</text>
-  <rect class="bx2" x="20" y="170" width="170" height="52"/><text class="tt" x="36" y="192">Engineering tools</text><text class="ts" x="36" y="208">code generation</text>
+<section class="flow" aria-labelledby="architecture">
+  <h2 id="architecture">The architecture</h2>
+  <p>Every consumer (CI pipelines, the chat UI, IDE tooling) talks to one .NET gateway built on <b>Microsoft.Extensions.AI's <code>IChatClient</code></b> abstraction. The gateway routes each request by data sensitivity: workloads touching internal code or documents go to <b>open models served by Ollama on NVIDIA DGX hardware</b>, fully on-premises; general-purpose requests can route to hosted models. Sensitivity is a per-request decision, not a per-project rewrite.</p>
 
-  <!-- gateway -->
-  <rect class="bx" x="270" y="88" width="200" height="118"/>
-  <text class="tm" x="286" y="110">.NET AI GATEWAY</text>
-  <text class="tt" x="286" y="132">IChatClient (MEAI)</text>
-  <text class="ts" x="286" y="152">auth, rate limits, telemetry</text>
-  <text class="ts" x="286" y="168">structured output, retries</text>
-  <text class="ts" x="286" y="188" fill="var(--warn)">route by data sensitivity</text>
+  <figure class="arch wide">
+    <div class="scroll">
+    <svg viewBox="0 0 860 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title" aria-describedby="arch-desc">
+      <title id="arch-title">Architecture: one .NET AI gateway routing by data sensitivity</title>
+      <desc id="arch-desc">CI/CD pipelines, the chat UI and engineering tools call a .NET AI gateway built on IChatClient. Sensitive requests go to open models on Ollama on NVIDIA DGX and to a vector store, both inside the organization's boundary; general requests can go to hosted APIs. An offline ingestion pipeline chunks docs and repos, embeds them on-premises and indexes them in the vector store.</desc>
+      <defs>
+        <filter id="rough" x="-2%" y="-4%" width="104%" height="108%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="4" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+        <marker id="ah-ink" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1.6 1.4 8.6 5 1.6 8.6" fill="none" stroke="#5b6168" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <marker id="ah-green" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1.6 1.4 8.6 5 1.6 8.6" fill="none" stroke="#187a53" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        <marker id="ah-blue" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1.6 1.4 8.6 5 1.6 8.6" fill="none" stroke="#2350c4" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></marker>
+      </defs>
+      <g filter="url(#rough)">
+        <!-- consumers -->
+        <rect class="box blue" x="20" y="30" width="170" height="52" rx="10"/>
+        <rect class="box blue" x="20" y="100" width="170" height="52" rx="10"/>
+        <rect class="box blue" x="20" y="170" width="170" height="52" rx="10"/>
+        <!-- gateway -->
+        <rect class="box ink gate" x="270" y="88" width="200" height="118" rx="12"/>
+        <!-- inside the boundary -->
+        <rect class="fence" x="560" y="26" width="280" height="196" rx="14"/>
+        <rect class="box green" x="580" y="62" width="240" height="64" rx="10"/>
+        <rect class="box green" x="580" y="142" width="240" height="64" rx="10"/>
+        <!-- hosted -->
+        <rect class="box blue" x="580" y="250" width="240" height="58" rx="10"/>
+        <!-- ingestion -->
+        <rect class="box ink" x="270" y="330" width="200" height="66" rx="10"/>
+        <!-- edges -->
+        <path class="ln" d="M190 56 H240 Q255 56 258 80 L266 96"/>
+        <path class="ln" d="M190 126 H262"/>
+        <path class="ln" d="M190 196 H240 Q255 196 258 176 L266 160"/>
+        <path class="ln ok" d="M470 118 H540 Q556 118 560 108 L574 94"/>
+        <path class="ln info" d="M470 176 H540 Q556 176 562 200 L578 264"/>
+        <path class="ln ok" d="M470 152 H520 Q545 152 560 165 L576 172"/>
+        <path class="ln ok" d="M370 330 V212"/>
+        <path class="ln ok" d="M470 363 H834 Q848 363 848 349 V188 Q848 174 834 174 H826"/>
+      </g>
+      <text class="tt" x="36" y="52">CI/CD pipelines</text><text class="ts" x="36" y="69">code + security review</text>
+      <text class="tt" x="36" y="122">Chat UI</text><text class="ts" x="36" y="139">grounded RAG assistant</text>
+      <text class="tt" x="36" y="192">Engineering tools</text><text class="ts" x="36" y="209">code generation</text>
+      <text class="tm" x="286" y="110">.NET AI gateway</text>
+      <text class="tt" x="286" y="132">IChatClient (MEAI)</text>
+      <text class="ts" x="286" y="152">auth, rate limits, telemetry</text>
+      <text class="ts" x="286" y="168">structured output, retries</text>
+      <text class="tm" x="286" y="190">route by data sensitivity</text>
+      <text class="tm g" x="576" y="48">org boundary: data stays inside</text>
+      <text class="tt" x="596" y="87">Ollama on NVIDIA DGX</text><text class="ts" x="596" y="105">open models, quantized, queued</text>
+      <text class="tt" x="596" y="167">Vector store</text><text class="ts" x="596" y="185">embeddings of code + docs</text>
+      <text class="tt long" x="596" y="275">Hosted APIs (Claude / OpenAI)</text><text class="ts" x="596" y="293">non-sensitive workloads only</text>
+      <text class="tm" x="286" y="352">ingestion (offline)</text>
+      <text class="tt" x="286" y="373">Docs + repos → chunks</text><text class="ts" x="286" y="389">embed on-prem → index</text>
+      <text class="tm g" x="486" y="88">sensitive</text>
+      <text class="tm b" x="482" y="234">general</text>
+    </svg>
+    </div>
+    <figcaption>One gateway, two worlds: routing by sensitivity makes on-prem vs hosted a configuration decision.</figcaption>
+  </figure>
+</section>
 
-  <!-- on-prem -->
-  <rect x="560" y="26" width="280" height="196" fill="none" stroke="var(--ok)" stroke-dasharray="6 5" rx="10"/>
-  <text class="tm" x="576" y="48" fill="var(--ok)">ORG BOUNDARY: DATA STAYS INSIDE</text>
-  <rect class="bx2" x="580" y="62" width="240" height="64"/>
-  <text class="tt" x="596" y="86">Ollama on NVIDIA DGX</text>
-  <text class="ts" x="596" y="104">open models, quantized, queued</text>
-  <rect class="bx2" x="580" y="142" width="240" height="64"/>
-  <text class="tt" x="596" y="166">Vector store</text>
-  <text class="ts" x="596" y="184">embeddings of code + docs</text>
-
-  <!-- hosted -->
-  <rect class="bx2" x="580" y="250" width="240" height="58"/>
-  <text class="tt" x="596" y="274">Hosted APIs (Claude / OpenAI)</text>
-  <text class="ts" x="596" y="292">non-sensitive workloads only</text>
-
-  <!-- ingestion -->
-  <rect class="bx2" x="270" y="330" width="200" height="66"/>
-  <text class="tm" x="286" y="352">INGESTION (OFFLINE)</text>
-  <text class="tt" x="286" y="372">Docs + repos → chunks</text>
-  <text class="ts" x="286" y="388">embed on-prem → index</text>
-
-  <!-- edges -->
-  <path class="ln" d="M190 56 H240 Q255 56 258 80 L266 96"/>
-  <path class="ln" d="M190 126 H262"/>
-  <path class="ln" d="M190 196 H240 Q255 196 258 176 L266 160"/>
-  <path class="lnok" d="M470 118 H540 Q556 118 560 108 L574 94"/>
-  <path class="lninfo" d="M470 176 H540 Q556 176 562 200 L578 264"/>
-  <path class="lnok" d="M470 152 H520 Q545 152 560 165 L576 172"/>
-  <path class="lnok" d="M370 330 V212"/>
-  <path class="lnok" d="M470 363 H700 Q716 363 716 340 V212"/>
-  <text class="tm" x="488" y="88" fill="var(--ok)">sensitive</text>
-  <text class="tm" x="482" y="232" fill="var(--info)">general</text>
-</svg>
-<figcaption>One gateway, two worlds: routing by sensitivity makes on-prem vs hosted a configuration decision.</figcaption>
-</figure>
-
-<h2>Four Workloads in Production</h2>
-<div class="wl-grid">
-  <div class="wl">
-    <span class="wl-id">CI-integrated</span>
-    <h3>AI Code Review</h3>
-    <p>Every merge request gets a model pass before human review: correctness risks, N+1 queries, missing cancellation tokens, convention drift. Findings post as structured review comments. Humans stay the approvers; the model clears the underbrush.</p>
-    <div class="io"><span><b>in</b> diff + surrounding context</span><span><b>out</b> typed findings → MR comments</span></div>
+<section class="flow" aria-labelledby="workloads">
+  <h2 id="workloads">Four workloads in production</h2>
+  <div class="notes wide">
+    <article class="note" data-color="yellow">
+      <p class="kind">CI-integrated</p>
+      <h3>AI code review</h3>
+      <p>Every merge request gets a model pass before human review: correctness risks, N+1 queries, missing cancellation tokens, convention drift. Findings post as structured review comments. Humans stay the approvers; the model clears the underbrush.</p>
+      <dl class="io"><div><dt>in</dt><dd>diff + surrounding context</dd></div><div><dt>out</dt><dd>typed findings → MR comments</dd></div></dl>
+    </article>
+    <article class="note" data-color="pink">
+      <p class="kind">CI-integrated</p>
+      <h3>Security code review</h3>
+      <p>A separate pass with a security-specific prompt and ruleset: injection risks, authZ gaps, secret leakage, unsafe deserialization. Runs on-prem by necessity: the code being audited is exactly what can't be sent to an external API.</p>
+      <dl class="io"><div><dt>in</dt><dd>diff + dependency manifest</dd></div><div><dt>out</dt><dd>severity-ranked findings</dd></div></dl>
+    </article>
+    <article class="note" data-color="blue">
+      <p class="kind">Interactive</p>
+      <h3>Grounded RAG chat</h3>
+      <p>An assistant answering from our own knowledge: internal docs and repos are chunked, embedded on-prem, and retrieved per question. Answers cite their sources; "grounded" means the model is constrained to retrieved context, not free to improvise policy.</p>
+      <dl class="io"><div><dt>in</dt><dd>question + top-k retrieved chunks</dd></div><div><dt>out</dt><dd>cited answer</dd></div></dl>
+    </article>
+    <article class="note" data-color="green">
+      <p class="kind">Tooling</p>
+      <h3>Code generation</h3>
+      <p>Scaffolding, tests, migrations, and boilerplate generated against our conventions, with repository context retrieved the same way the chat is grounded. Output is a starting point that compiles against our patterns, not generic samples from the internet.</p>
+      <dl class="io"><div><dt>in</dt><dd>spec + retrieved repo context</dd></div><div><dt>out</dt><dd>code, reviewed like any code</dd></div></dl>
+    </article>
   </div>
-  <div class="wl">
-    <span class="wl-id">CI-integrated</span>
-    <h3>Security Code Review</h3>
-    <p>A separate pass with a security-specific prompt and ruleset: injection risks, authZ gaps, secret leakage, unsafe deserialization. Runs on-prem by necessity: the code being audited is exactly what can't be sent to an external API.</p>
-    <div class="io"><span><b>in</b> diff + dependency manifest</span><span><b>out</b> severity-ranked findings</span></div>
-  </div>
-  <div class="wl">
-    <span class="wl-id">Interactive</span>
-    <h3>Grounded RAG Chat</h3>
-    <p>An assistant answering from our own knowledge: internal docs and repos are chunked, embedded on-prem, and retrieved per question. Answers cite their sources; "grounded" means the model is constrained to retrieved context, not free to improvise policy.</p>
-    <div class="io"><span><b>in</b> question + top-k retrieved chunks</span><span><b>out</b> cited answer</span></div>
-  </div>
-  <div class="wl">
-    <span class="wl-id">Tooling</span>
-    <h3>Code Generation</h3>
-    <p>Scaffolding, tests, migrations, and boilerplate generated against our conventions, with repository context retrieved the same way the chat is grounded. Output is a starting point that compiles against our patterns, not generic samples from the internet.</p>
-    <div class="io"><span><b>in</b> spec + retrieved repo context</span><span><b>out</b> code, reviewed like any code</span></div>
-  </div>
+</section>
+
+<section class="flow" aria-labelledby="decisions">
+  <h2 id="decisions">Decisions and <span class="nw">trade-offs</span></h2>
+  <table class="decisions wide">
+    <thead><tr><th scope="col">Decision</th><th scope="col">Why</th><th scope="col">The trade-off we accepted</th></tr></thead>
+    <tbody>
+      <tr><td>Self-host on DGX</td><td data-label="Why">Data boundary is non-negotiable for code and internal docs</td><td data-label="Trade-off accepted">We own ops, upgrades, and capacity planning; models trail frontier quality</td></tr>
+      <tr><td>MEAI abstraction</td><td data-label="Why">Routing is config, not rewrites; providers are swappable</td><td data-label="Trade-off accepted">A thin layer to maintain; occasional provider-specific features need escape hatches</td></tr>
+      <tr><td>Structured output everywhere</td><td data-label="Why">CI can't parse prose, so findings must be typed and validated</td><td data-label="Trade-off accepted">Stricter prompts; a retry-with-error loop for schema violations</td></tr>
+      <tr><td>Humans stay approvers</td><td data-label="Why">Model findings advise, never gate a merge alone</td><td data-label="Trade-off accepted">Slower than full automation, by design</td></tr>
+      <tr><td>Eval set before every swap</td><td data-label="Why">Model/quantization changes are deploys, not experiments</td><td data-label="Trade-off accepted">Maintaining golden datasets takes real time</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="flow" aria-labelledby="changed">
+  <h2 id="changed">What it changed</h2>
+  <ul class="changed">
+    <li><b>Review depth without review delay.</b> Every merge request now gets a consistent automated pass for both quality and security before a human ever looks, so human reviewers spend their attention on design instead of lint-level findings.</li>
+    <li><b>Institutional knowledge became queryable.</b> Questions that used to mean finding-the-right-person now get cited answers from the docs themselves.</li>
+    <li><b>AI adoption without a compliance fight.</b> The boundary question was answered by architecture, not by policy exceptions.</li>
+    <li><b>A reusable platform, not a feature.</b> New workloads onboard by writing a prompt and a typed contract against the same gateway.</li>
+  </ul>
+  <p class="pull">The unlock wasn't the model. It was treating AI infrastructure like any other production system: one abstraction, routed by data sensitivity, observable, and evaluated before every change.</p>
+
+  <aside class="cta" aria-label="Get in touch">
+    <span class="lumo" aria-hidden="true"><i></i><i></i></span>
+    <p><b>Building something similar?</b><br>I'm happy to compare notes on running LLMs inside the boundary.</p>
+    <div class="cta-actions">
+      <a class="pill solid" href="mailto:ahmedlotfiali@gmail.com">Email me</a>
+      <a class="pill line" href="index.html">Back to the board</a>
+    </div>
+  </aside>
+</section>
+
+</main>
+</div>
+<div class="tray" aria-hidden="true"><i style="--c:#1e2329"></i><i style="--c:#2350c4"></i><i style="--c:#cc3a2d"></i><i style="--c:#187a53"></i><b></b></div>
 </div>
 
-<h2>Decisions &amp; Trade-offs</h2>
-<table class="tr-table">
-  <thead><tr><th>Decision</th><th>Why</th><th>The trade-off we accepted</th></tr></thead>
-  <tbody>
-    <tr><td>Self-host on DGX</td><td data-label="Why">Data boundary is non-negotiable for code and internal docs</td><td data-label="Trade-off accepted">We own ops, upgrades, and capacity planning; models trail frontier quality</td></tr>
-    <tr><td>MEAI abstraction</td><td data-label="Why">Routing is config, not rewrites; providers are swappable</td><td data-label="Trade-off accepted">A thin layer to maintain; occasional provider-specific features need escape hatches</td></tr>
-    <tr><td>Structured output everywhere</td><td data-label="Why">CI can't parse prose, so findings must be typed and validated</td><td data-label="Trade-off accepted">Stricter prompts; a retry-with-error loop for schema violations</td></tr>
-    <tr><td>Humans stay approvers</td><td data-label="Why">Model findings advise, never gate a merge alone</td><td data-label="Trade-off accepted">Slower than full automation, by design</td></tr>
-    <tr><td>Eval set before every swap</td><td data-label="Why">Model/quantization changes are deploys, not experiments</td><td data-label="Trade-off accepted">Maintaining golden datasets takes real time</td></tr>
-  </tbody>
-</table>
-
-<h2>What It Changed</h2>
-<ul class="plain">
-  <li><b>Review depth without review delay.</b> Every merge request now gets a consistent automated pass for both quality and security before a human ever looks, so human reviewers spend their attention on design instead of lint-level findings.</li>
-  <li><b>Institutional knowledge became queryable.</b> Questions that used to mean finding-the-right-person now get cited answers from the docs themselves.</li>
-  <li><b>AI adoption without a compliance fight.</b> The boundary question was answered by architecture, not by policy exceptions.</li>
-  <li><b>A reusable platform, not a feature.</b> New workloads onboard by writing a prompt and a typed contract against the same gateway.</li>
-</ul>
-<p class="pull">The unlock wasn't the model. It was treating AI infrastructure like any other production system: one abstraction, routed by data sensitivity, observable, and evaluated before every change.</p>
-
-<div class="cta">
-  <p><b>Building something similar?</b><br>I'm happy to compare notes on running LLMs inside the boundary.</p>
-  <a class="btn" href="mailto:ahmedlotfiali@gmail.com">Open channel</a>
-</div>
-</div>
-
-<script>
-const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
-(function(){
-  const btn=document.getElementById('theme-toggle');
-  const apply=t=>{if(t==='dark'){document.documentElement.setAttribute('data-theme','dark');btn.textContent='◑';}
-    else{document.documentElement.removeAttribute('data-theme');btn.textContent='◐';}};
-  let theme=store.get('alm-theme')||'light';apply(theme);
-  btn.onclick=()=>{theme=theme==='light'?'dark':'light';apply(theme);store.set('alm-theme',theme);};
-})();
-</script>
+<footer class="foot">
+  <p>© 2026 Ahmed Lotfy Mahfouz</p>
+  <nav aria-label="Elsewhere">
+    <a href="index.html">The board</a>
+    <a href="https://www.linkedin.com/in/ahmed-lotfi-ba2206111">LinkedIn</a>
+    <a href="https://github.com/AhmedLotfi">GitHub</a>
+  </nav>
+</footer>
 </body>
 </html>

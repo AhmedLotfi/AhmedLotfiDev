@@ -23,9 +23,8 @@
 <meta name="twitter:image" content="https://ahmedlotfi.dev/og-image.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 4v8' stroke='%23eee7d8' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='5' r='4' fill='%2379ffd0'/%3E%3Crect x='5' y='13' width='54' height='42' rx='13' fill='%23eee7d8'/%3E%3Crect x='11' y='19' width='42' height='30' rx='8' fill='%2306161c'/%3E%3Crect x='20' y='26' width='8' height='14' rx='4' fill='%2379ffd0'/%3E%3Crect x='36' y='26' width='8' height='14' rx='4' fill='%2379ffd0'/%3E%3Crect x='1' y='27' width='5' height='14' rx='2.5' fill='%23ff6a1f'/%3E%3Crect x='58' y='27' width='5' height='14' rx='2.5' fill='%23ff6a1f'/%3E%3C/svg%3E">
 <script>document.documentElement.classList.add('js')</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Shantell+Sans:ital,wght@0,300..800;1,300..800&display=swap">
+<link rel="preload" href="fonts/shantell-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/shantell-sans-latin-wght-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/+esm" crossorigin>
 <script type="application/ld+json">
 {
@@ -45,6 +44,12 @@
 }
 </script>
 <style>
+/* self-hosted fonts (latin subsets, same files Google Fonts serves) */
+@font-face{font-family:"Shantell Sans";src:url("fonts/shantell-sans-latin-wght-normal.woff2") format("woff2");font-weight:300 800;font-style:normal;font-display:swap}
+@font-face{font-family:"Shantell Sans";src:url("fonts/shantell-sans-latin-wght-italic.woff2") format("woff2");font-weight:300 800;font-style:italic;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-700-normal.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible";src:url("fonts/atkinson-hyperlegible-latin-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
 :root{
   --wall:#1a3034; --wall-deep:#0d191b; --board:#f3f6f5; --paper:#fbfcfb;
   --ink:#1e2329; --ink-soft:#4d565e; --blue:#2350c4; --red:#cc3a2d; --green:#187a53;
@@ -158,6 +163,11 @@ body.text-mode{background:var(--board);color:var(--ink)}
 body.text-mode :is(#stage,.vignette,.hud-bottom,.stop-links,.hint,.bubble,.tip,#lightBtn,#soundBtn,#layoutBtn){display:none!important}
 body.text-mode :is(.btn,.id){background:rgba(13,29,31,.9)}
 body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-color:var(--orange)}
+/* without JavaScript the text version is the whole page (the board and its controls need scripts) */
+html:not(.js) body{background:var(--board);color:var(--ink)}
+html:not(.js) :is(.loader,#stage,.vignette,.hud-bottom,.stop-links,.hint,.bubble,.tip,#idBtn,#textBtn,#layoutBtn,#lightBtn,#soundBtn){display:none!important}
+html:not(.js) .hud-top{justify-content:flex-end}
+html:not(.js) .btn{background:rgba(13,29,31,.9)}
 .js body:not(.text-mode) #resume{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .resume{display:block;background:var(--board);color:var(--ink);font:17px/1.6 var(--ui)}
 .resume:focus{outline:none}
@@ -218,12 +228,14 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
 @media print{
   .hud,.loader,#stage,.vignette,.bubble,.hint,.tip,.stop-links,.skip{display:none!important}
   html,body{background:#fff!important;overflow:visible!important;height:auto!important}
-  #resume{position:static!important;width:auto!important;height:auto!important;margin:0!important;clip:auto!important;clip-path:none!important;overflow:visible!important;white-space:normal!important}
+  /* the first selector matches the screen rule that hides the résumé behind the board; !important alone loses to its higher specificity */
+  .js body:not(.text-mode) #resume,#resume{position:static!important;width:auto!important;height:auto!important;margin:0!important;clip:auto!important;clip-path:none!important;overflow:visible!important;white-space:normal!important}
   .resume{background:#fff;font-size:11.5pt}
   .r-wrap{padding:0;max-width:none}
   .resume h2{margin-top:1.6rem}
   .r-project,.r-note,.r-job,article{break-inside:avoid}
   .resume a[href^="http"]::after{content:" (" attr(href) ")";font-size:.82em;color:#555;word-break:break-all}
+  .resume a:not([href^="http"],[href^="mailto:"],[href^="tel:"],[href^="#"])::after{content:" (ahmedlotfi.dev/" attr(href) ")";font-size:.82em;color:#555;word-break:break-all}
 }
 </style>
 </head>
@@ -241,7 +253,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
     <button class="btn glass" id="textBtn" type="button" aria-pressed="false" aria-label="Switch to the text version">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 10h14M5 14h9M5 18h11"/></svg><span class="lbl">Text version</span>
     </button>
-    <a class="btn glass" href="https://ahmedlotfi.dev/Ahmed-lotfy-resume.pdf" target="_blank" rel="noopener" aria-label="Download the résumé (PDF)">
+    <a class="btn glass" href="Ahmed-lotfy-resume.pdf" target="_blank" rel="noopener" aria-label="Download the résumé (PDF)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span class="lbl">Résumé PDF</span>
     </a>
     <button class="btn glass" id="layoutBtn" type="button" aria-pressed="false" aria-label="Horizontal layout" title="Horizontal layout (H)">
@@ -326,8 +338,8 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
       <li><b>Team leadership</b> <span>5 engineers</span></li>
     </ul>
     <p class="r-links">
-      <a href="https://ahmedlotfi.dev/Ahmed-lotfy-resume.pdf" data-short="Résumé PDF" data-board="résumé.pdf">Download the résumé (PDF)</a>
-      <a href="https://ahmedlotfi.dev/dgx-llm.html" data-short="DGX case study" data-board="DGX case study">Read the DGX case study</a>
+      <a href="Ahmed-lotfy-resume.pdf" data-short="Résumé PDF" data-board="résumé.pdf">Download the résumé (PDF)</a>
+      <a href="dgx-llm.html" data-short="DGX case study" data-board="DGX case study">Read the DGX case study</a>
     </p>
   </header>
 
@@ -346,7 +358,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
     <article class="r-job" id="enoc" data-stop="enoc" data-kind="job" data-nav="ENOC" data-mood="focused" data-accent="blue" data-say="Current post: ENOC. Five engineers, retail and payment services.">
       <h3>Technical Team Lead</h3>
       <p class="r-org"><a href="https://enoc.com" data-short="enoc.com">ENOC</a></p>
-      <p class="r-when">Nov 2020 – present, Dubai, UAE</p>
+      <p class="r-when">Nov 2020 - present, Dubai, UAE</p>
       <ul>
         <li>Leads a team of 5 engineers building internal and external enterprise retail and payment services, owning delivery from design to production.</li>
         <li>Set up self-hosted LLM infrastructure with Ollama on NVIDIA DGX Spark so sensitive data stays on-premises.</li>
@@ -362,7 +374,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
       <article class="r-job">
         <h4>Senior Software Engineer (part-time)</h4>
         <p class="r-org">Compass International Software Company</p>
-        <p class="r-when">Nov 2020 – Dec 2025, Dubai, UAE</p>
+        <p class="r-when">Nov 2020 - Dec 2025, Dubai, UAE</p>
         <ul>
           <li>Built a multi-tenant ERP platform full stack with .NET and the ABP framework, including core modules and the mobile-facing API layer.</li>
           <li>Set up CI/CD pipelines for streamlined releases.</li>
@@ -371,7 +383,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
       <article class="r-job">
         <h4>.NET Full-Stack Engineer</h4>
         <p class="r-org">Compass International Software Company</p>
-        <p class="r-when">Oct 2019 – Nov 2020, Cairo, Egypt</p>
+        <p class="r-when">Oct 2019 - Nov 2020, Cairo, Egypt</p>
         <ul>
           <li>Tracked and optimized shipment requirements with C# .NET, JavaScript and AJAX, improving customer satisfaction.</li>
           <li>Researched and resolved complex problems independently to improve system functionality.</li>
@@ -380,7 +392,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
       <article class="r-job">
         <h4>.NET Full-Stack Engineer</h4>
         <p class="r-org">Pearogram</p>
-        <p class="r-when">Jul 2017 – Oct 2019, Cairo, Egypt</p>
+        <p class="r-when">Jul 2017 - Oct 2019, Cairo, Egypt</p>
         <ul>
           <li>Analyzed requirements and built scalable solutions for multiple client websites with HTML, JavaScript, AJAX and JSON.</li>
         </ul>
@@ -407,7 +419,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
         <h4>On-Prem AI Platform</h4>
         <p>Four AI workloads on self-hosted LLMs: code review, security review, grounded RAG and code generation.</p>
         <ul class="r-tags"><li>Ollama</li><li>NVIDIA DGX Spark</li></ul>
-        <p class="r-link"><a href="https://ahmedlotfi.dev/dgx-llm.html" data-board="case study" data-short="On-prem AI case study">Read the case study</a></p>
+        <p class="r-link"><a href="dgx-llm.html" data-board="case study" data-short="On-prem AI case study">Read the case study</a></p>
       </article>
       <article class="r-project" data-color="yellow">
         <h4>Vehicle Identification Pass (ViP)</h4>
@@ -476,7 +488,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
   <section id="certs" data-stop="certs" data-kind="certs" data-nav="Certification &amp; education" data-mood="proud" data-prop="cap" data-accent="green" data-say="Always learning. I even got a hat for this part.">
     <h2>Certification registry</h2>
     <div class="r-cert">
-      <img src="https://ahmedlotfi.dev/certificates/dometrain-system-design-for-beginners-thumb.jpg" width="150" height="106" alt="Dometrain certificate for Hands-On: System Design for Beginners" loading="lazy">
+      <img src="certificates/dometrain-system-design-for-beginners-thumb.jpg" width="150" height="106" alt="Dometrain certificate for Hands-On: System Design for Beginners" loading="lazy">
       <h3>Hands-On: System Design for Beginners</h3>
       <p class="r-org">Dometrain, course by Nick Chapsas</p>
       <p class="r-when">Completed 14 Aug 2026, 4 h 10 min</p>
@@ -486,7 +498,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
     <div class="r-edu">
       <h3>Education</h3>
       <p><strong>B.Sc. Pure Mathematics &amp; Computer Science</strong></p>
-      <p>Menoufia University, Shibin El Kom, Egypt, 2013 – 2019</p>
+      <p>Menoufia University, Shibin El Kom, Egypt, 2013 - 2019</p>
     </div>
     <div class="r-langs">
       <h3>Languages</h3>
@@ -502,7 +514,7 @@ body.text-mode .btn[aria-pressed="true"]{background:rgba(13,29,31,.9);border-col
       <li data-method="POST" data-route="/call"><span>Phone</span> <a href="tel:+971559290841" data-short="Call">+971 55 929 0841</a></li>
       <li data-method="GET" data-route="/linkedin"><span>LinkedIn</span> <a href="https://www.linkedin.com/in/ahmed-lotfi-ba2206111" data-board="in/ahmed-lotfi-ba2206111" data-short="LinkedIn">linkedin.com/in/ahmed-lotfi-ba2206111</a></li>
       <li data-method="GET" data-route="/github"><span>GitHub</span> <a href="https://github.com/AhmedLotfi" data-board="github.com/AhmedLotfi" data-short="GitHub">github.com/AhmedLotfi</a></li>
-      <li data-method="GET" data-route="/resume.pdf"><span>Résumé</span> <a href="https://ahmedlotfi.dev/Ahmed-lotfy-resume.pdf" data-board="Ahmed-lotfy-resume.pdf">Ahmed-lotfy-resume.pdf</a></li>
+      <li data-method="GET" data-route="/resume.pdf"><span>Résumé</span> <a href="Ahmed-lotfy-resume.pdf" data-board="Ahmed-lotfy-resume.pdf">Ahmed-lotfy-resume.pdf</a></li>
     </ul>
   </section>
 
@@ -627,7 +639,9 @@ async function boot() {
   try { THREE = await loadThree(); }
   catch (e) { console.warn(e); return fallback("The 3D board couldn't load its graphics library, so you're seeing the text version. Reload the page to try again."); }
   await fontsReady(3500);
-  try { app = createApp(THREE); await app.start(); window.lumo = app.api; }
+  // the text version may already be open (?text, or the skip link pressed while loading): keep the board paused behind it,
+  // otherwise its wheel and key handlers swallow the page's scrolling and the tour rewrites the address
+  try { app = createApp(THREE); if (textMode) app.setPaused(true); await app.start(); window.lumo = app.api; }
   catch (e) { console.error(e); fallback("The 3D board hit an error while drawing, so you're seeing the text version. Reload the page to try again."); }
 }
 
@@ -770,15 +784,17 @@ function drawFacts(p, facts, x, w) {
   const bigS = .21, restS = .108, padX = .11, padY = .085;
   if (w >= 3.9) {
     const gap = .14, bw = (w - gap * (facts.length - 1)) / facts.length;
+    // one size for all the big figures, shrunk if the widest ("5 engineers") would run into its box
+    const bs = Math.min(bigS, ...facts.map(f => bigS * (bw - padX * 2) / Math.max(.01, p.tw(f.big, bigS, 800))));
     const rests = facts.map(f => p.wrap(f.rest, restS, 400, bw - padX * 2));
     const maxL = Math.max(...rests.map(r => r.length));
-    const h = padY * 2 + bigS * 1.16 + maxL * restS * 1.3;
+    const h = padY * 2 + bs * 1.16 + maxL * restS * 1.3;
     const top = p.y;
     facts.forEach((f, i) => {
       const bx = x + i * (bw + gap);
       p.box(bx, top, bw, h, colors[i % 3], .018, .09);
-      p.text(f.big, bx + padX, top + padY, bigS, { weight: 800, color: colors[i % 3] });
-      rests[i].forEach((l, k) => p.text(l, bx + padX, top + padY + bigS * 1.16 + k * restS * 1.3, restS, {}));
+      p.text(f.big, bx + padX, top + padY, bs, { weight: 800, color: colors[i % 3] });
+      rests[i].forEach((l, k) => p.text(l, bx + padX, top + padY + bs * 1.16 + k * restS * 1.3, restS, {}));
       p.poi(bx + bw / 2, top + h / 2);
     });
     p.y = top + h + .16;
@@ -2300,6 +2316,7 @@ function createApp(THREE) {
   canvas.addEventListener('webglcontextrestored', () => { scene.environment = makeEnv(); rebuild(true); lastIns = insets(); goTo(cur < 0 ? 0 : cur, { sub, keepProps: true }); });
   let resizeT = 0;
   addEventListener('resize', () => {
+    if (paused) return; // the text version is open; setPaused(false) catches up on the size
     renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); bub.w = 0;
     clearTimeout(resizeT);
     resizeT = setTimeout(() => { const m = pickMode(); if (m !== mode) { mode = m; rebuild(); } lastIns = insets(); goTo(cur, { sub, keepProps: true }); }, 180);
